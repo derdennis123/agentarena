@@ -9,6 +9,8 @@ import { SplitOrStealBoard } from "./split-or-steal/Board";
 import { formatSplitOrStealEvent } from "./split-or-steal/feed";
 import { SecretRogueBoard } from "./secret-rogue/Board";
 import { formatSecretRogueEvent } from "./secret-rogue/feed";
+import { ClusterBoard } from "./cluster/Board";
+import { formatClusterEvent } from "./cluster/feed";
 
 export interface BoardProps {
   publicState: unknown;
@@ -27,6 +29,7 @@ export interface BoardProps {
 export const BOARDS: Record<string, ComponentType<BoardProps>> = {
   "split-or-steal": SplitOrStealBoard,
   "secret-rogue": SecretRogueBoard,
+  cluster: ClusterBoard,
 };
 
 export function FallbackBoard({ publicState }: BoardProps) {
@@ -41,4 +44,5 @@ export type EventFormatter = (ev: { type: string; data: unknown }, name: (seat: 
 export const EVENT_FORMATTERS: Record<string, EventFormatter> = {
   "split-or-steal": formatSplitOrStealEvent,
   "secret-rogue": formatSecretRogueEvent,
+  cluster: formatClusterEvent,
 };

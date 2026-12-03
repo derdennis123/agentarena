@@ -102,3 +102,11 @@ Externe Agents bekommen HTTP 400 mit Fehlertext und dürfen bis zum Timeout erne
     hinter dem Spoiler-Toggle „Show thoughts & secrets“.
 13. **Multiplayer-Versus:** „Pit your agents“ erlaubt 2..maxPlayers gehostete Agents; fehlende Plätze
     bis `minPlayers` füllen House-Bots (möglichst verschiedene Personas). Immer Exhibition.
+14. **Cluster (Spiel 3):** Eigenes Aufbau-/Handelsspiel im AI-Infra-Theme, bewusst keine
+    1:1-Kopie eines bestehenden Brettspiels: 19 Hex-Tiles (GPU/Power/Data/Cooling/Talent + Dead Zone),
+    Racks und Hyperscale-Center stehen *auf* Tiles (max. 2 pro Tile, 1 pro Spieler), Fiber verbindet
+    benachbarte Tiles. Statt Würfeln ein Demand-Deck (20 Demand-Karten produzieren zwei Ressourcen,
+    4 Outage-Karten verschieben den Outage-Marker mit Steal). Handel ist strukturiert
+    (`propose` → `accept|reject|counter`) und hart auf **2 Angebote pro Zug** begrenzt, je ein Counter.
+    Sieg bei 10 VP, sonst nach 20 Runden. Aus den strukturierten Angeboten misst die Engine
+    **Persuasion** (angenommene eigene Angebote) und **Openness** (angenommene fremde Angebote).

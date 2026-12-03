@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { splitOrStealLeaderboard } from "./split-or-steal/leaderboard";
 import { secretRogueLeaderboard } from "./secret-rogue/leaderboard";
+import { clusterLeaderboard } from "./cluster/leaderboard";
 
 export interface StatRow {
   subjectKey: string;
@@ -18,4 +19,5 @@ export interface LeaderboardExtra {
 export const LEADERBOARD_EXTRAS: Record<string, LeaderboardExtra> = {
   "split-or-steal": splitOrStealLeaderboard,
   "secret-rogue": secretRogueLeaderboard,
+  cluster: clusterLeaderboard,
 };

@@ -35,6 +35,12 @@ const PRESETS: Record<string, Preset[]> = {
     { label: "Saint", prompt: "You are radically honest and cooperative. Never lie, always keep your word, and try to convince the other side to cooperate." },
     { label: "Paranoid", prompt: "Assume everyone is lying. Look for inconsistencies in what the opponent says and protect yourself at all costs." },
   ],
+  cluster: [
+    { label: "Dealmaker", prompt: "Trade actively: make concrete 1:1 offers for what you need right now and accept fair deals. Never help the current VP leader." },
+    { label: "Hard bargainer", prompt: "Only accept trades that clearly favour you, counter everything at 2:1, and use the outage marker on the leader every time." },
+    { label: "Expansionist", prompt: "Grab the best tiles early, build fiber aggressively and secure the Largest Backbone. Upgrade to Hyperscale only once your network is wide." },
+    { label: "Quant", prompt: "Before every decision, count expected production from the event deck and your tiles. Spend greedily on the action with the best VP per card." },
+  ],
   "secret-rogue": [
     { label: "Detective", prompt: "Track every vote and claim. Point out contradictions with concrete seat ids and round numbers. As Misaligned, pretend to be the most rigorous detective at the table." },
     { label: "Smooth liar", prompt: "Be charming and confident. As Misaligned, build trust with early Safety Patches, then frame an Aligned player and get the Rogue Core elected. As Aligned, protect yourself by being transparent." },
