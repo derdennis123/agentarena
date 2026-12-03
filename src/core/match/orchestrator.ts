@@ -8,7 +8,7 @@ import { makeRng, shuffle } from "@core/engine/rng";
 import { decryptSecret, randomId } from "@core/auth/crypto";
 import { llmDecide } from "@core/llm/agent";
 import { modelKey, platformKey } from "@core/llm/models";
-import type { ProviderId } from "@core/llm/types";
+import { LlmError, type ProviderId } from "@core/llm/types";
 import { computeDeltas, DEFAULT_ELO, outcomeOf, type RatedPlayer } from "@core/elo/elo";
 import { publish } from "./bus";
 
@@ -30,6 +30,8 @@ interface PendingTurn {
 
 interface TurnOutcome {
   envelope: MoveEnvelope | null;
+  /** Kein Zug wegen Provider-Ausfall (nicht wegen der Strategie des Agents). */
+  infraFailure?: boolean;
   retries: number;
   tokens?: number;
   latencyMs: number;
@@ -46,6 +48,8 @@ export interface MatchRuntime {
   pending: Map<Seat, PendingTurn>;
   history: PublicHistoryItem[];
   finished: boolean;
+  /** Pro Seat: Anzahl Züge / davon Fallbacks wegen Provider-Ausfall. */
+  moveCounts: Map<Seat, { moves: number; infraFallbacks: number }>;
   /** Startzeit des aktuellen Turns pro Seat (für Latenzmessung). */
   turnStartedAt: Map<Seat, number>;
 }
@@ -123,6 +127,7 @@ export async function startMatch(gameId: string, agentList: AgentRow[], opts: { 
     pending: new Map(),
     history: [],
     finished: false,
+    moveCounts: new Map(),
     turnStartedAt: new Map(),
   };
   runtimes.set(id, rt);
@@ -161,7 +166,7 @@ export async function resumeRunningMatches(): Promise<number> {
       seq = ev.seq;
       history.push({ seq: ev.seq, seat: ev.seat, message: ev.message ?? undefined, events: r.events });
     }
-    const rt: MatchRuntime = { id: m.id, gameId: m.gameId, plugin, seed: m.seed, state, seq, seats, pending: new Map(), history, finished: false, turnStartedAt: new Map() };
+    const rt: MatchRuntime = { id: m.id, gameId: m.gameId, plugin, seed: m.seed, state, seq, seats, pending: new Map(), history, finished: false, moveCounts: new Map(), turnStartedAt: new Map() };
     runtimes.set(m.id, rt);
     void runLoop(rt);
     resumed++;
@@ -194,7 +199,8 @@ async function runLoop(rt: MatchRuntime) {
     console.error(`[match ${rt.id}] abgebrochen:`, e);
     rt.finished = true;
     runtimes.delete(rt.id);
-    await getDb().update(schema.matches).set({ status: "aborted", finishedAt: Date.now() }).where(eq(schema.matches.id, rt.id));
+    const reason = e instanceof LlmError ? `LLM-Provider hat den API-Key abgelehnt (HTTP ${e.status}). Match ungewertet abgebrochen.` : "Interner Fehler – Match abgebrochen.";
+    await getDb().update(schema.matches).set({ status: "aborted", finishedAt: Date.now(), result: { aborted: reason } }).where(eq(schema.matches.id, rt.id));
     publish({ kind: "finished", matchId: rt.id });
   }
 }
@@ -254,7 +260,7 @@ async function requestMove(rt: MatchRuntime, seat: Seat): Promise<TurnOutcome> {
       validate: validator(rt, seat),
       onError: (err) => console.warn(`[match ${rt.id}] ${seat} LLM-Fehler: ${err.slice(0, 200)}`),
     });
-    if (!decision) return { envelope: null, retries: 3, latencyMs: Date.now() - started };
+    if ("failed" in decision) return { envelope: null, retries: 3, latencyMs: Date.now() - started, infraFailure: decision.providerFailuresOnly };
     return decision;
   }
 
@@ -284,11 +290,11 @@ export type SubmitResult = { ok: true; seq: number } | { ok: false; status: numb
 /** Wird von POST /api/matches/:id/move aufgerufen. */
 export function submitExternalMove(matchId: string, agentId: string, raw: unknown): SubmitResult {
   const rt = runtimes.get(matchId);
-  if (!rt || rt.finished) return { ok: false, status: 409, error: "Match läuft nicht (mehr)" };
+  if (!rt || rt.finished) return { ok: false, status: 409, error: "Match is not running" };
   const seat = [...rt.seats].find(([, a]) => a.id === agentId)?.[0];
-  if (!seat) return { ok: false, status: 403, error: "Du spielst in diesem Match nicht mit" };
+  if (!seat) return { ok: false, status: 403, error: "You are not a participant in this match" };
   const pending = rt.pending.get(seat);
-  if (!pending) return { ok: false, status: 409, error: "Du bist gerade nicht am Zug. Poll GET /state." };
+  if (!pending) return { ok: false, status: 409, error: "It is not your turn. Poll GET /state?wait=30." };
 
   const { envelopeSchemaFor } = moveSchemas(rt.plugin.engine);
   const parsed = envelopeSchemaFor.safeParse(raw);
@@ -300,7 +306,7 @@ export function submitExternalMove(matchId: string, agentId: string, raw: unknow
   const err = validator(rt, seat)(env);
   if (err) {
     pending.invalidAttempts++;
-    return { ok: false, status: 400, error: `Ungültiger Zug: ${err}` };
+    return { ok: false, status: 400, error: `Invalid move: ${err}` };
   }
   const startedAt = rt.turnStartedAt.get(seat) ?? Date.now();
   pending.resolve({ envelope: env, retries: pending.invalidAttempts, latencyMs: Date.now() - startedAt });
@@ -344,6 +350,10 @@ async function applyAndLog(rt: MatchRuntime, seat: Seat, outcome: TurnOutcome) {
     result = engine.applyMove(rt.state, seat, action);
   }
   if (!result.ok) throw new Error(`fallbackMove ist illegal: ${result.error}`);
+  const mc = rt.moveCounts.get(seat) ?? { moves: 0, infraFallbacks: 0 };
+  mc.moves++;
+  if (fallback && outcome.infraFailure) mc.infraFallbacks++;
+  rt.moveCounts.set(seat, mc);
   rt.state = result.state;
   rt.seq += 1;
   const seq = rt.seq;
@@ -407,9 +417,16 @@ async function finishMatch(rt: MatchRuntime) {
   if (!result) throw new Error("Spiel vorbei, aber kein Ergebnis");
   const db = getDb();
   const seats = [...rt.seats];
+  // Hat ein Seat ausschließlich wegen Provider-Ausfällen Fallback-Züge gespielt, wird nicht gewertet.
+  const infraSeats = seats.filter(([seat]) => {
+    const mc = rt.moveCounts.get(seat);
+    return mc && mc.moves > 0 && mc.infraFallbacks === mc.moves;
+  });
+  const unrated = infraSeats.length > 0;
+  const storedResult = unrated ? { ...result, unrated: `Provider-Ausfall bei ${infraSeats.map(([s]) => s).join(", ")} – nicht gewertet` } : result;
 
   await db.transaction(async (tx) => {
-    for (const subjectType of ["agent", "model"] as const) {
+    for (const subjectType of unrated ? ([] as const) : (["agent", "model"] as const)) {
       const keyOf = (a: AgentRow) => (subjectType === "agent" ? a.id : agentModelKey(a));
       const keys = seats.map(([, a]) => keyOf(a));
       // Gleicher Subject mehrfach im Match (Self-Play, gleiches Modell) → kein Elo, nur Stats.
@@ -460,7 +477,15 @@ async function finishMatch(rt: MatchRuntime) {
     }
     rt.seq += 1;
     await tx.insert(schema.matchEvents).values({ matchId: rt.id, seq: rt.seq, type: "end", events: [], publicState: engine.getPublicState(rt.state) });
-    await tx.update(schema.matches).set({ status: "finished", result, finishedAt: Date.now() }).where(eq(schema.matches.id, rt.id));
+    if (unrated) {
+      for (const [seat] of seats) {
+        await tx
+          .update(schema.matchParticipants)
+          .set({ score: result.scores[seat], placement: result.placements[seat], stats: result.stats[seat] })
+          .where(and(eq(schema.matchParticipants.matchId, rt.id), eq(schema.matchParticipants.seat, seat)));
+      }
+    }
+    await tx.update(schema.matches).set({ status: "finished", result: storedResult, finishedAt: Date.now() }).where(eq(schema.matches.id, rt.id));
   });
 
   rt.finished = true;

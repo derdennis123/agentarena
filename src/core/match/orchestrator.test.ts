@@ -96,6 +96,27 @@ describe("orchestrator", () => {
     expect(s.status).toBe("finished");
   });
 
+  it("aborts unrated when the LLM provider rejects the API key", async () => {
+    const { encryptSecret } = await import("@core/auth/crypto");
+    const db = getDb();
+    const [hosted] = await db
+      .insert(schema.agents)
+      .values({ id: "Hosted401", userId: "u_ExtAgent", name: "Hosted401", kind: "hosted", provider: "openai", model: "gpt-x", promptHash: "h", apiKeyEnc: encryptSecret("sk-bad") })
+      .returning();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("bad key", { status: 401 })) as typeof fetch;
+    try {
+      const before = await db.select().from(schema.ratings);
+      const id = await orch.startMatch("high-card", [hosted, botB]);
+      await waitUntil(async () => (await view.getMatchView(id))!.status === "aborted");
+      const v = (await view.getMatchView(id))!;
+      expect((v.result as any).aborted).toMatch(/401/);
+      expect((await db.select().from(schema.ratings)).length).toBe(before.length);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it("rebuilds a running match deterministically after a restart", async () => {
     const id = await orch.startMatch("high-card", [ext, botB]);
     const rt = orch.runtimes.get(id)!;

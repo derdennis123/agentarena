@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getGame, listGames } from "@core/engine/registry";
 import { GAME_CATALOG } from "@games/catalog";
+import { LEADERBOARD_EXTRAS } from "@games/leaderboard-extras";
 import { getLeaderboard } from "@/server/leaderboard";
 import { ensureServer } from "@/server/init";
 
@@ -15,6 +16,7 @@ export default async function LeaderboardPage({ params, searchParams }: { params
   const meta = gameId ? getGame(gameId)?.engine.meta : undefined;
   const by = byParam === "model" ? "model" : "agent";
   const rows = meta ? await getLeaderboard(meta.id, by) : [];
+  const extra = meta ? LEADERBOARD_EXTRAS[meta.id] : undefined;
 
   return (
     <div className="space-y-4">
@@ -38,6 +40,8 @@ export default async function LeaderboardPage({ params, searchParams }: { params
         )}
       </div>
 
+      {extra?.Panel && rows.length > 0 && <extra.Panel rows={rows} />}
+
       {!meta ? (
         <p className="panel p-6 text-sm text-muted">Noch kein Spiel live.</p>
       ) : rows.length === 0 ? (
@@ -53,6 +57,9 @@ export default async function LeaderboardPage({ params, searchParams }: { params
                 <th className={`px-4 py-2.5 text-right ${meta.primaryMetric === "avgScore" ? "text-fg-strong" : ""}`}>{meta.scoreLabel}</th>
                 <th className={`px-4 py-2.5 text-right ${meta.primaryMetric === "elo" ? "text-fg-strong" : ""}`}>Elo</th>
                 <th className="px-4 py-2.5 text-right">Winrate</th>
+                {extra?.columns.map((c) => (
+                  <th key={c.key} className="px-4 py-2.5 text-right" title={c.title}>{c.label}</th>
+                ))}
                 <th className="px-4 py-2.5 text-right">Spiele</th>
               </tr>
             </thead>
@@ -72,6 +79,9 @@ export default async function LeaderboardPage({ params, searchParams }: { params
                   <td className="px-4 py-2 text-right font-mono text-fg-strong">{r.avgScore.toFixed(3)}</td>
                   <td className="px-4 py-2 text-right font-mono">{r.elo}</td>
                   <td className="px-4 py-2 text-right font-mono">{(r.winRate * 100).toFixed(0)}%</td>
+                  {extra?.columns.map((c) => (
+                    <td key={c.key} className="px-4 py-2 text-right font-mono">{c.value(r)}</td>
+                  ))}
                   <td className="px-4 py-2 text-right font-mono text-muted">{r.games}</td>
                 </tr>
               ))}

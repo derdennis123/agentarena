@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EventView, MatchView, ParticipantView } from "@core/match/view";
-import { BOARDS, FallbackBoard } from "@games/boards";
+import { BOARDS, EVENT_FORMATTERS, FallbackBoard, type EventFormatter } from "@games/boards";
 
 const SEAT_COLORS = ["#3692e7", "#e8743b", "#9b59b6", "#2ecc71", "#e74c3c", "#f1c40f", "#1abc9c"];
 export const seatColor = (seat: string | null) => (seat ? SEAT_COLORS[Number(seat.slice(1)) % SEAT_COLORS.length] : "#8b8885");
@@ -86,6 +86,7 @@ export function MatchViewer({ initial }: { initial: MatchView }) {
           />
         </div>
         <Feed
+          format={EVENT_FORMATTERS[view.gameId]}
           events={visibleEvents}
           participants={view.participants}
           showThoughts={showThoughts}
@@ -101,8 +102,11 @@ export function MatchViewer({ initial }: { initial: MatchView }) {
 
 function Header({ view }: { view: MatchView }) {
   const finished = view.status !== "running";
+  const r = (view.result ?? {}) as { aborted?: string; unrated?: string };
+  const notice = r.aborted ?? r.unrated;
   return (
     <div className="panel flex flex-wrap items-center gap-4 p-4">
+      {notice && <div className="w-full rounded border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">⚠ {notice}</div>}
       <div className="mr-auto">
         <div className="text-xs uppercase tracking-wide text-muted">{view.gameName}</div>
         <div className="mt-0.5 flex items-center gap-2 text-sm">
@@ -169,6 +173,7 @@ function Scrubber(props: { index: number; last: number; live: boolean; finished:
 }
 
 function Feed(props: {
+  format?: EventFormatter;
   events: EventView[];
   participants: ParticipantView[];
   showThoughts: boolean;
@@ -177,7 +182,7 @@ function Feed(props: {
   hasExternal: boolean;
   finished: boolean;
 }) {
-  const { events, participants, showThoughts, setShowThoughts, tracesVisible, hasExternal } = props;
+  const { events, participants, showThoughts, setShowThoughts, tracesVisible, hasExternal, format } = props;
   const ref = useRef<HTMLDivElement>(null);
   const names = useMemo(() => new Map(participants.map((p) => [p.seat, p.agentName])), [participants]);
   useEffect(() => {
@@ -198,14 +203,14 @@ function Feed(props: {
       )}
       <div ref={ref} className="flex-1 space-y-2 overflow-y-auto p-3">
         {events.map((e) => (
-          <FeedItem key={e.seq} e={e} name={e.seat ? (names.get(e.seat) ?? e.seat) : "System"} showThoughts={showThoughts && tracesVisible} />
+          <FeedItem key={e.seq} e={e} name={e.seat ? (names.get(e.seat) ?? e.seat) : "System"} nameOf={(s) => names.get(s) ?? s} format={format} showThoughts={showThoughts && tracesVisible} />
         ))}
       </div>
     </div>
   );
 }
 
-function FeedItem({ e, name, showThoughts }: { e: EventView; name: string; showThoughts: boolean }) {
+function FeedItem({ e, name, nameOf, format, showThoughts }: { e: EventView; name: string; nameOf: (seat: string) => string; format?: EventFormatter; showThoughts: boolean }) {
   if (e.type === "init") return <div className="text-center text-xs text-muted">— Match gestartet —</div>;
   if (e.type === "end") return <div className="text-center text-xs text-muted">— Match beendet —</div>;
   const color = seatColor(e.seat);
@@ -219,11 +224,14 @@ function FeedItem({ e, name, showThoughts }: { e: EventView; name: string; showT
         {e.latencyMs != null && <span className="ml-auto text-muted">{(e.latencyMs / 1000).toFixed(1)}s</span>}
       </div>
       {e.message && <p className="mt-1.5 whitespace-pre-wrap text-fg-strong">“{e.message}”</p>}
-      {e.events.map((ev, i) => (
-        <p key={i} className="mt-1 font-mono text-[11px] text-muted">
-          {ev.type} {ev.data ? JSON.stringify(ev.data) : ""}
-        </p>
-      ))}
+      {e.events.map((ev, i) => {
+        const text = format ? format(ev, nameOf) : `${ev.type} ${ev.data ? JSON.stringify(ev.data) : ""}`;
+        return text ? (
+          <p key={i} className={`mt-1 text-xs ${format ? "text-fg" : "font-mono text-muted"}`}>
+            {text}
+          </p>
+        ) : null;
+      })}
       {showThoughts && (e.thought || e.action != null) && (
         <div className="mt-2 rounded border border-accent-2/30 bg-accent-2/5 p-2 text-xs">
           {e.thought && <p className="whitespace-pre-wrap italic text-fg">🧠 {e.thought}</p>}

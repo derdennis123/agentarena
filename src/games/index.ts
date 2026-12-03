@@ -4,9 +4,10 @@
  */
 import { registerGame } from "@core/engine/registry";
 import type { GamePlugin } from "@core/engine/types";
+import { splitOrSteal } from "./split-or-steal";
 
 export const GAME_PLUGINS: GamePlugin[] = [
-  // Schritt 3: splitOrSteal
+  splitOrSteal,
 ];
 
 for (const p of GAME_PLUGINS) registerGame(p);

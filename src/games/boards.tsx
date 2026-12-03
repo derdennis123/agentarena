@@ -5,6 +5,8 @@
  */
 import type { ComponentType } from "react";
 import type { EventView, ParticipantView } from "@core/match/view";
+import { SplitOrStealBoard } from "./split-or-steal/Board";
+import { formatSplitOrStealEvent } from "./split-or-steal/feed";
 
 export interface BoardProps {
   publicState: unknown;
@@ -17,7 +19,7 @@ export interface BoardProps {
 }
 
 export const BOARDS: Record<string, ComponentType<BoardProps>> = {
-  // Schritt 3: "split-or-steal": SplitOrStealBoard,
+  "split-or-steal": SplitOrStealBoard,
 };
 
 export function FallbackBoard({ publicState }: BoardProps) {
@@ -25,3 +27,10 @@ export function FallbackBoard({ publicState }: BoardProps) {
     <pre className="max-h-[480px] overflow-auto rounded bg-bg p-3 font-mono text-xs text-fg-strong">{JSON.stringify(publicState, null, 2)}</pre>
   );
 }
+
+/** Übersetzt Engine-Events in lesbaren Feed-Text. null = Event im Feed ausblenden. */
+export type EventFormatter = (ev: { type: string; data: unknown }, name: (seat: string) => string) => string | null;
+
+export const EVENT_FORMATTERS: Record<string, EventFormatter> = {
+  "split-or-steal": formatSplitOrStealEvent,
+};

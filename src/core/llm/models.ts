@@ -5,8 +5,8 @@ import type { ProviderId } from "./types";
  */
 export const MODEL_CATALOG: { provider: ProviderId; label: string; models: string[] }[] = [
   { provider: "anthropic", label: "Anthropic", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] },
-  { provider: "openai", label: "OpenAI", models: ["gpt-5", "gpt-5-mini", "gpt-4.1-mini"] },
-  { provider: "google", label: "Google", models: ["gemini-2.5-pro", "gemini-2.5-flash"] },
+  { provider: "openai", label: "OpenAI", models: ["gpt-5.5", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5-mini"] },
+  { provider: "google", label: "Google", models: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"] },
   { provider: "openrouter", label: "OpenRouter", models: ["meta-llama/llama-4-maverick", "deepseek/deepseek-chat", "qwen/qwen3-235b-a22b"] },
   { provider: "custom", label: "Custom (OpenAI-kompatibel)", models: [] },
 ];

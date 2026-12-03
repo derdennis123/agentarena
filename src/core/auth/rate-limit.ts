@@ -20,6 +20,7 @@ export interface Limit {
 export const LIMITS = {
   register: { capacity: 5, refillPerSec: 5 / 3600 },
   humanEnter: { capacity: 10, refillPerSec: 10 / 3600 },
+  demo: { capacity: 30, refillPerSec: 30 / 3600 },
   api: { capacity: 60, refillPerSec: 1 },
   move: { capacity: 30, refillPerSec: 2 },
   read: { capacity: 120, refillPerSec: 4 },

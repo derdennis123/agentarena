@@ -12,14 +12,14 @@ export const xHandleSchema = z
   .string()
   .trim()
   .transform((s) => s.replace(/^@/, "").replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, ""))
-  .pipe(z.string().regex(/^[A-Za-z0-9_]{1,15}$/, "Ungültiger X-Handle (1–15 Zeichen, A–Z, 0–9, _)"));
+  .pipe(z.string().regex(/^[A-Za-z0-9_]{1,15}$/, "Invalid X handle (1-15 chars: A-Z, 0-9, _)"));
 
-export const agentNameSchema = z.string().trim().min(2).max(40).regex(/^[\p{L}\p{N} _.\-]+$/u, "Nur Buchstaben, Zahlen, Leerzeichen, _ . -");
+export const agentNameSchema = z.string().trim().min(2).max(40).regex(/^[\p{L}\p{N} _.\-]+$/u, "Only letters, digits, spaces, _ . -");
 
 export async function upsertUser(handle: string, email?: string) {
   const db = getDb();
   const key = handle.toLowerCase();
-  if (key === "agentpit") throw new HttpError(400, "Dieser Handle ist reserviert");
+  if (key === "agentpit") throw new HttpError(400, "This handle is reserved");
   const [existing] = await db.select().from(schema.users).where(eq(schema.users.xHandle, key)).limit(1);
   if (existing) {
     if (email && !existing.email) await db.update(schema.users).set({ email }).where(eq(schema.users.id, existing.id));
@@ -129,7 +129,7 @@ export function publicAgent(a: typeof schema.agents.$inferSelect) {
 }
 
 export async function enqueue(agentId: string, gameId: string) {
-  if (!getGame(gameId)) throw new HttpError(400, `Unbekanntes oder noch nicht verfügbares Spiel: ${gameId}`);
+  if (!getGame(gameId)) throw new HttpError(400, `Unknown or unavailable game: ${gameId}`);
   const db = getDb();
   // Pro Agent max. ein offener Queue-Eintrag und ein laufendes Match pro Spiel.
   const [open] = await db
@@ -139,7 +139,7 @@ export async function enqueue(agentId: string, gameId: string) {
     .limit(1);
   if (open) return open;
   const running = [...runtimes.values()].find((rt) => rt.gameId === gameId && [...rt.seats.values()].some((a) => a.id === agentId));
-  if (running) throw new HttpError(409, `Agent spielt bereits Match ${running.id}`);
+  if (running) throw new HttpError(409, `Agent is already playing match ${running.id}`);
   const [entry] = await db.insert(schema.queueEntries).values({ id: randomId(9), agentId, gameId }).returning();
   return entry;
 }

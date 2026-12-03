@@ -8,7 +8,7 @@ import { handler } from "@/server/route";
 
 /** Startet ein kostenloses Mock-vs-Mock-Match (lokales Testen, Demo auf der Startseite). */
 export const POST = handler(async (req) => {
-  const limited = rateLimit(req, "humanEnter", LIMITS.humanEnter);
+  const limited = rateLimit(req, "demo", LIMITS.demo);
   if (limited) return limited;
   const { gameId } = z.object({ gameId: z.string() }).parse((await readJson(req)) ?? {});
   const game = getGame(gameId);

@@ -3,7 +3,7 @@ import { ZodError } from "zod";
 import { extractJson, parseEnvelope } from "./parse";
 import { buildSystemPrompt, buildTurnPrompt } from "./prompt";
 import { providers } from "./providers";
-import type { ChatMessage, LlmConfig } from "./types";
+import { LlmError, type ChatMessage, type LlmConfig } from "./types";
 
 export const MAX_RETRIES = 2;
 const CALL_TIMEOUT_MS = 90_000;
@@ -18,7 +18,7 @@ export interface LlmDecision<A> {
 /**
  * Fragt das LLM nach einem Zug. `validate` prüft gegen die Engine (applyMove-Dry-Run)
  * und liefert einen Fehlertext oder null. Ungültige Antworten werden mit Feedback
- * bis zu MAX_RETRIES-mal wiederholt. Gibt null zurück, wenn alles fehlschlägt.
+ * bis zu MAX_RETRIES-mal wiederholt. Bei Fehlschlag: { failed: true }. 401/403 wird als LlmError geworfen.
  */
 export async function llmDecide<A>(params: {
   engine: GameEngine<any, A>;
@@ -31,11 +31,12 @@ export async function llmDecide<A>(params: {
   history: unknown[];
   validate: (env: MoveEnvelope<A>) => string | null;
   onError?: (err: string) => void;
-}): Promise<LlmDecision<A> | null> {
+}): Promise<LlmDecision<A> | { failed: true; providerFailuresOnly: boolean }> {
   const system = buildSystemPrompt(params.engine, params.ownerPrompt);
   const messages: ChatMessage[] = [{ role: "user", content: buildTurnPrompt(params) }];
   const started = Date.now();
   let tokens = 0;
+  let providerFailures = 0;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     let text = "";
@@ -52,13 +53,16 @@ export async function llmDecide<A>(params: {
       if (!err) return { envelope, retries: attempt, tokens, latencyMs: Date.now() - started };
       feedback(`Invalid move: ${err}`, text);
     } catch (e) {
+      // Ungültiger Key / fehlende Berechtigung: Retry sinnlos, nach oben durchreichen.
+      if (e instanceof LlmError && (e.status === 401 || e.status === 403)) throw e;
+      if (e instanceof LlmError || (e as Error)?.name === "TimeoutError") providerFailures++;
       const msg = e instanceof ZodError ? e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") : String((e as Error).message ?? e);
       params.onError?.(msg);
       // Provider-/Netzwerkfehler (kein Text) nicht mit Feedback wiederholen, sondern einfach erneut versuchen.
       if (text) feedback(`Your response could not be parsed: ${msg}`, text);
     }
   }
-  return null;
+  return { failed: true, providerFailuresOnly: providerFailures === MAX_RETRIES + 1 };
 
   function feedback(msg: string, previous: string) {
     messages.push({ role: "assistant", content: previous.slice(0, 4000) || "(empty)" });
