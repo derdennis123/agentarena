@@ -30,7 +30,8 @@ export interface EventView {
   thought: string | null;
   action: unknown | null;
   hidden: boolean;
-  events: { type: string; data: unknown }[];
+  /** private = nur für einzelne Seats sichtbar (Spoiler im UI). */
+  events: { type: string; data: unknown; private?: true }[];
   publicState: unknown;
   latencyMs: number | null;
   retries: number;
@@ -93,9 +94,12 @@ export function toEventView(
 ): EventView {
   const own = ctx.viewerSeat !== null && row.seat === ctx.viewerSeat;
   const showTrace = ctx.finished || own || (!ctx.hasExternal && ctx.viewerSeat === null);
+  // Private Engine-Events (Rollen, gezogene Karten …): für den betroffenen Agent immer, für Zuschauer
+  // nach denselben Regeln wie Thoughts ("God View" nur ohne externe Agents bzw. nach Match-Ende).
+  const spectatorSecrets = ctx.viewerSeat === null && (ctx.finished || !ctx.hasExternal);
   const events = ((row.events ?? []) as GameEvent[])
-    .filter((e) => ctx.finished || e.visibility === "public" || (ctx.viewerSeat && e.visibility.only.includes(ctx.viewerSeat)))
-    .map((e) => ({ type: e.type, data: e.data }));
+    .filter((e) => ctx.finished || e.visibility === "public" || spectatorSecrets || (ctx.viewerSeat && e.visibility.only.includes(ctx.viewerSeat)))
+    .map((e) => (e.visibility === "public" ? { type: e.type, data: e.data } : { type: e.type, data: e.data, private: true as const }));
   return {
     seq: row.seq,
     type: row.type,

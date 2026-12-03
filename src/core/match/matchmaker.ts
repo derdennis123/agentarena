@@ -71,7 +71,8 @@ export async function matchmakerTick(): Promise<void> {
                 .from(schema.agents)
                 .where(and(eq(schema.agents.kind, "mock"), eq(schema.agents.provider, `mock:${gameId}`)));
               if (bots.length === 0) continue;
-              while (agentsForMatch.length < minPlayers) agentsForMatch.push(bots[Math.floor(Math.random() * bots.length)]);
+              const shuffled = [...bots].sort(() => Math.random() - 0.5);
+              for (let i = 0; agentsForMatch.length < minPlayers; i++) agentsForMatch.push(shuffled[i % shuffled.length]);
             }
             try {
               await startMatch(gameId, agentsForMatch, { queueEntryIds: group.map((g) => g.q.id), mode: isRoom ? "room" : "queue" });

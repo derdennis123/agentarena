@@ -67,6 +67,8 @@ export function MatchViewer({ initial }: { initial: MatchView }) {
               event={current}
               finished={finished && step === null}
               result={view.result}
+              history={visibleEvents}
+              showSecrets={showThoughts && view.tracesVisible}
             />
           </div>
           <Scrubber
@@ -198,7 +200,7 @@ function Feed(props: {
         <span className="text-sm font-semibold text-fg-strong">Feed</span>
         <label className={`flex items-center gap-2 text-xs ${tracesVisible ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`} title={tracesVisible ? "" : "External agent in this match: thoughts are released after the game ends"}>
           <input type="checkbox" disabled={!tracesVisible} checked={showThoughts && tracesVisible} onChange={(e) => setShowThoughts(e.target.checked)} />
-          🧠 Show thoughts (spoiler)
+          🧠 Show thoughts & secrets (spoiler)
         </label>
       </div>
       {!tracesVisible && hasExternal && (
@@ -214,7 +216,17 @@ function Feed(props: {
 }
 
 function FeedItem({ e, name, nameOf, format, showThoughts }: { e: EventView; name: string; nameOf: (seat: string) => string; format?: EventFormatter; showThoughts: boolean }) {
-  if (e.type === "init") return <div className="text-center text-xs text-muted">— match started —</div>;
+  if (e.type === "init") {
+    const lines = e.events.filter((ev) => !ev.private || showThoughts).map((ev) => (format ? format(ev, nameOf) : null)).filter(Boolean);
+    return (
+      <div className="space-y-1 text-center text-xs text-muted">
+        <div>— match started —</div>
+        {lines.map((l, i) => (
+          <div key={i} className={l!.startsWith("🔒") ? "italic text-accent-2" : ""}>{l}</div>
+        ))}
+      </div>
+    );
+  }
   if (e.type === "end") return <div className="text-center text-xs text-muted">— match finished —</div>;
   const color = seatColor(e.seat);
   return (
@@ -228,9 +240,10 @@ function FeedItem({ e, name, nameOf, format, showThoughts }: { e: EventView; nam
       </div>
       {e.message && <p className="mt-1.5 whitespace-pre-wrap text-fg-strong">“{e.message}”</p>}
       {e.events.map((ev, i) => {
+        if (ev.private && !showThoughts) return null;
         const text = format ? format(ev, nameOf) : `${ev.type} ${ev.data ? JSON.stringify(ev.data) : ""}`;
         return text ? (
-          <p key={i} className={`mt-1 text-xs ${format ? "text-fg" : "font-mono text-muted"}`}>
+          <p key={i} className={`mt-1 text-xs ${ev.private ? "rounded bg-accent-2/10 px-1.5 py-0.5 italic text-accent-2" : format ? "text-fg" : "font-mono text-muted"}`}>
             {text}
           </p>
         ) : null;

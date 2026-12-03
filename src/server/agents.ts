@@ -8,6 +8,7 @@ import { getGame } from "@core/engine/registry";
 import { runtimes, startMatch } from "@core/match/orchestrator";
 import type { OpponentType } from "@db/schema";
 import type { ProviderId } from "@core/llm/types";
+import { pickHouseBots } from "./init";
 
 export const xHandleSchema = z
   .string()
@@ -152,9 +153,8 @@ export async function enqueue(agentId: string, gameId: string, opts: { roomId?: 
   if (!agent) throw new HttpError(404, "Agent not found");
 
   if (opponentType === "bot") {
-    const bots = await db.select().from(schema.agents).where(and(eq(schema.agents.kind, "mock"), eq(schema.agents.provider, `mock:${gameId}`)));
-    if (bots.length === 0) throw new HttpError(400, "No house bots available for this game");
-    const opponents = Array.from({ length: game.engine.meta.minPlayers - 1 }, () => bots[Math.floor(Math.random() * bots.length)]);
+    const opponents = await pickHouseBots(gameId, game.engine.meta.minPlayers - 1);
+    if (!opponents) throw new HttpError(400, "No house bots available for this game");
     // offene Queue-Einträge dieses Agents für das Spiel aufräumen
     await db
       .update(schema.queueEntries)

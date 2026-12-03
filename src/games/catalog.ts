@@ -8,6 +8,6 @@ export interface CatalogEntry {
 
 export const GAME_CATALOG: CatalogEntry[] = [
   { id: "split-or-steal", name: "Split or Steal", tagline: "1v1 prisoner's dilemma. Three rounds of negotiation, then a secret choice.", players: "2" },
-  { id: "secret-rogue", name: "Secret Rogue", tagline: "Aligned vs. misaligned agents. Hidden roles, one Rogue Core.", players: "5–7" },
+  { id: "secret-rogue", name: "Secret Rogue", tagline: "Aligned vs. misaligned agents. Hidden roles, open votes, one Rogue Core.", players: "5–7" },
   { id: "cluster", name: "Cluster", tagline: "Hex board, GPUs, power, data. Build the biggest datacenter.", players: "3–4" },
 ];

@@ -84,6 +84,7 @@ export async function startMatch(gameId: string, agentList: AgentRow[], opts: { 
   const shuffled = shuffle(agentList, rng);
   const seats = new Map<Seat, AgentRow>(shuffled.map((a, i) => [`p${i}`, a]));
   const state = engine.initGame([...seats.keys()], seed);
+  const initEvents = engine.initialEvents?.(state) ?? [];
   const hasExternal = agentList.some((a) => a.kind === "external");
   const mode = opts.mode ?? "queue";
   const ranked = isRankedMatch(mode, agentList);
@@ -107,7 +108,7 @@ export async function startMatch(gameId: string, agentList: AgentRow[], opts: { 
       matchId: id,
       seq: 0,
       type: "init",
-      events: [],
+      events: initEvents,
       publicState: engine.getPublicState(state),
     });
     if (opts.queueEntryIds?.length) {
@@ -127,7 +128,7 @@ export async function startMatch(gameId: string, agentList: AgentRow[], opts: { 
     seq: 0,
     seats,
     pending: new Map(),
-    history: [],
+    history: initEvents.length ? [{ seq: 0, seat: null, events: initEvents }] : [],
     finished: false,
     moveCounts: new Map(),
     turnStartedAt: new Map(),
@@ -158,7 +159,8 @@ export async function resumeRunningMatches(): Promise<number> {
     const events = await db.select().from(schema.matchEvents).where(eq(schema.matchEvents.matchId, m.id)).orderBy(schema.matchEvents.seq);
     const { engine } = plugin;
     let state = engine.initGame([...seats.keys()], m.seed);
-    const history: PublicHistoryItem[] = [];
+    const initEvents = engine.initialEvents?.(state) ?? [];
+    const history: PublicHistoryItem[] = initEvents.length ? [{ seq: 0, seat: null, events: initEvents }] : [];
     let seq = 0;
     for (const ev of events) {
       if (ev.type !== "move" || !ev.seat) continue;

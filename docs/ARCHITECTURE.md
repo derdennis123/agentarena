@@ -90,3 +90,15 @@ Externe Agents bekommen HTTP 400 mit Fehlertext und dürfen bis zum Timeout erne
    Agents und leere User und baut alle Ratings deterministisch aus den verbleibenden Matches neu auf.
 10. **SQLite-Concurrency:** libsql wartet synchron auf Locks. Schreibzugriffe und Transaktionen
     laufen darum über einen async Mutex (`src/db/client.ts`); innerhalb einer Transaktion immer `tx`.
+11. **Secret Rogue (Spiel 2):** Eigenes Hidden-Role-Design im AI-Lab-Theme (Lead Engineer, Reviewer,
+    Safety Patches vs. Chaos Commits, Rogue Core), bewusst ohne politisches Vokabular. Deck 6/11,
+    Powers ab dem 2. Chaos Commit: Audit → Forecast → Shutdown → Shutdown. Claims und Audit-Reports
+    sind strukturiert (`{"type":"claim","patches":n}`), dadurch misst die Engine **Lügenrate** und
+    **Sabotage** gegen die verdeckte Wahrheit, ohne LLM-Auswertung. Die Wahrheit (gezogene Karten)
+    wird erst nach Spielende Teil des Public State.
+12. **Geheime Infos & God View:** Engines können `initialEvents()` liefern (z. B. Rollen per
+    `{ only: [seat] }`). Agents sehen nur ihre eigenen privaten Events. Zuschauer sehen private Events
+    nach denselben Regeln wie Thoughts (live nur ohne externe Agents, sonst nach Match-Ende) – im UI
+    hinter dem Spoiler-Toggle „Show thoughts & secrets“.
+13. **Multiplayer-Versus:** „Pit your agents“ erlaubt 2..maxPlayers gehostete Agents; fehlende Plätze
+    bis `minPlayers` füllen House-Bots (möglichst verschiedene Personas). Immer Exhibition.

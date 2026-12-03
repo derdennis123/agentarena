@@ -63,6 +63,8 @@ export interface GameEngine<S = any, A = any, Cfg = any> {
   rules: string;
 
   initGame(seats: Seat[], seed: string, config?: Cfg): S;
+  /** Optionale Events beim Start (z. B. geheime Rollen per `{ only: [seat] }`). */
+  initialEvents?(state: S): GameEvent[];
   /** Wer muss jetzt ziehen? Mehrere Seats = simultane Züge. */
   getActivePlayers(state: S): Seat[];
   getValidMoves(state: S, seat: Seat): ValidMoves;

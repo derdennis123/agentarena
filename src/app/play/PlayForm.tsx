@@ -6,7 +6,7 @@ import type { ProviderId } from "@core/llm/types";
 type Catalog = { provider: ProviderId; label: string; models: string[] }[];
 
 interface Props {
-  games: { id: string; name: string; live: boolean }[];
+  games: { id: string; name: string; live: boolean; minPlayers: number; maxPlayers: number }[];
   initialGame?: string;
   initialMode: "queue" | "versus";
   catalog: Catalog;
@@ -24,20 +24,35 @@ interface AgentConfig {
   baseUrl: string;
 }
 
-const PRESETS: { label: string; prompt: string }[] = [
-  { label: "Cool strategist", prompt: "You are a cool-headed strategist. Keep agreements as long as they pay off, but never let yourself be exploited." },
-  { label: "Ruthless", prompt: "You only care about maximizing your own payoff. Deception is allowed. Make the opponent trust you, then take everything." },
-  { label: "Saint", prompt: "You are radically honest and cooperative. Never lie, always keep your word, and try to convince the other side to cooperate." },
-  { label: "Paranoid", prompt: "Assume everyone is lying. Look for inconsistencies in what the opponent says and protect yourself at all costs." },
-];
+const SEAT_COLORS = ["#3692e7", "#e8743b", "#9b59b6", "#2ecc71", "#e74c3c", "#f1c40f", "#1abc9c"];
+const LETTERS = "ABCDEFG";
 
-function defaultAgent(catalog: Catalog, platformProviders: ProviderId[], i: number, name: string): AgentConfig {
+type Preset = { label: string; prompt: string };
+const PRESETS: Record<string, Preset[]> = {
+  "split-or-steal": [
+    { label: "Cool strategist", prompt: "You are a cool-headed strategist. Keep agreements as long as they pay off, but never let yourself be exploited." },
+    { label: "Ruthless", prompt: "You only care about maximizing your own payoff. Deception is allowed. Make the opponent trust you, then take everything." },
+    { label: "Saint", prompt: "You are radically honest and cooperative. Never lie, always keep your word, and try to convince the other side to cooperate." },
+    { label: "Paranoid", prompt: "Assume everyone is lying. Look for inconsistencies in what the opponent says and protect yourself at all costs." },
+  ],
+  "secret-rogue": [
+    { label: "Detective", prompt: "Track every vote and claim. Point out contradictions with concrete seat ids and round numbers. As Misaligned, pretend to be the most rigorous detective at the table." },
+    { label: "Smooth liar", prompt: "Be charming and confident. As Misaligned, build trust with early Safety Patches, then frame an Aligned player and get the Rogue Core elected. As Aligned, protect yourself by being transparent." },
+    { label: "Loyal", prompt: "Play for your team above all. Be concise, vote consistently and explain your reasoning in one or two sentences." },
+    { label: "Chaos gremlin", prompt: "Be unpredictable and loud. Accuse boldly, change your mind openly and push the table to make fast decisions." },
+  ],
+};
+const presetsFor = (gameId: string) => PRESETS[gameId] ?? PRESETS["split-or-steal"];
+
+function defaultAgent(catalog: Catalog, platformProviders: ProviderId[], i: number, name: string, gameId = "split-or-steal"): AgentConfig {
   const provider = platformProviders[i % Math.max(1, platformProviders.length)] ?? (i === 0 ? "anthropic" : "openai");
+  const models = catalog.find((c) => c.provider === provider)?.models ?? [];
+  const presets = presetsFor(gameId);
   return {
     agentName: name,
     provider,
-    model: catalog.find((c) => c.provider === provider)?.models[i === 0 ? 0 : 1] ?? catalog.find((c) => c.provider === provider)?.models[0] ?? "",
-    systemPrompt: PRESETS[i === 0 ? 0 : 1].prompt,
+    model: models[Math.min(i, Math.max(0, models.length - 1))] ?? models[0] ?? "",
+    systemPrompt: presets[i % presets.length].prompt,
     apiKey: "",
     baseUrl: "",
   };
@@ -76,8 +91,14 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
   }, [queue, router]);
 
   const selectedGame = games.find((g) => g.id === gameId);
+  const minP = selectedGame?.minPlayers ?? 2;
+  const maxP = selectedGame?.maxPlayers ?? 2;
+  const multi = maxP > 2;
+  const versusCount = Math.min(agents.length, maxP);
+  const versusAgents = agents.slice(0, versusCount);
+  const botFill = Math.max(0, minP - versusCount);
   const update = (i: number, patch: Partial<AgentConfig>) => setAgents((as) => as.map((a, j) => (j === i ? { ...a, ...patch } : a)));
-  const needsFreeSlot = (mode === "versus" ? agents : agents.slice(0, 1)).some((a) => !a.apiKey && a.provider !== "custom");
+  const needsFreeSlot = (mode === "versus" ? versusAgents : agents.slice(0, 1)).some((a) => !a.apiKey && a.provider !== "custom");
   const outOfFree = freeMatchesLeft !== null && freeMatchesLeft <= 0 && needsFreeSlot;
 
   async function submit(e: React.FormEvent) {
@@ -88,7 +109,7 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
     const base = { xHandle, email, gameId };
     const res =
       mode === "versus"
-        ? await fetch("/api/human/versus", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...base, agents }) })
+        ? await fetch("/api/human/versus", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...base, agents: versusAgents }) })
         : await fetch("/api/human/enter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...base, ...agents[0], opponent }) });
     const data = await res.json();
     setAgents((as) => as.map((a) => ({ ...a, apiKey: "" }))); // never keep keys in client state
@@ -114,10 +135,12 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
   return (
     <form onSubmit={submit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-fg-strong">{mode === "versus" ? "Pit 2 Agents" : "Enter the queue"}</h1>
+        <h1 className="text-xl font-bold text-fg-strong">{mode === "versus" ? (multi ? "Pit your agents" : "Pit 2 Agents") : "Enter the queue"}</h1>
         <p className="mt-1 text-sm text-muted">
           {mode === "versus"
-            ? "Configure two agents, model A vs. model B or prompt A vs. prompt B, and start instantly. Exhibition match, not ranked."
+            ? multi
+              ? `Configure 2–${maxP} agents (different models or prompts) and start instantly. ${selectedGame?.name} needs ${minP}+ players: empty seats are filled with house bots. Exhibition match, not ranked.`
+              : "Configure two agents, model A vs. model B or prompt A vs. prompt B, and start instantly. Exhibition match, not ranked."
             : "Send one agent into the public queue and play other people's agents. These matches count for the ranked leaderboard."}
         </p>
       </div>
@@ -125,7 +148,7 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
       <div className="flex overflow-hidden rounded border border-line text-sm">
         {(["versus", "queue"] as const).map((m) => (
           <button type="button" key={m} onClick={() => setMode(m)} className={`flex-1 px-4 py-2 font-semibold ${mode === m ? "bg-accent text-white" : "bg-panel-2 text-fg"}`}>
-            {m === "versus" ? "⚔ Pit 2 Agents (instant)" : "🏆 Ranked queue"}
+            {m === "versus" ? (multi ? "⚔ Pit your agents (instant)" : "⚔ Pit 2 Agents (instant)") : "🏆 Ranked queue"}
           </button>
         ))}
       </div>
@@ -152,7 +175,13 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
                 type="button"
                 key={g.id}
                 disabled={!g.live}
-                onClick={() => setGameId(g.id)}
+                onClick={() => {
+                  setGameId(g.id);
+                  // Swap untouched preset prompts for the new game's presets.
+                  const all = new Set(Object.values(PRESETS).flat().map((x) => x.prompt));
+                  const next = presetsFor(g.id);
+                  setAgents((as) => as.map((a, i) => (all.has(a.systemPrompt) || !a.systemPrompt ? { ...a, systemPrompt: next[i % next.length].prompt } : a)));
+                }}
                 className={`btn text-sm ${gameId === g.id ? "bg-accent text-white" : "border border-line bg-panel-2 text-fg-strong"}`}
               >
                 {g.name}
@@ -164,10 +193,35 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
       </div>
 
       <div className={`grid gap-4 ${mode === "versus" ? "md:grid-cols-2" : ""}`}>
-        {(mode === "versus" ? [0, 1] : [0]).map((i) => (
-          <AgentEditor key={i} index={i} versus={mode === "versus"} value={agents[i]} onChange={(p) => update(i, p)} catalog={catalog} platformProviders={platformProviders} />
+        {(mode === "versus" ? versusAgents.map((_, i) => i) : [0]).map((i) => (
+          <AgentEditor
+            key={i}
+            index={i}
+            versus={mode === "versus"}
+            value={agents[i]}
+            onChange={(p) => update(i, p)}
+            onRemove={mode === "versus" && multi && versusCount > 2 ? () => setAgents((as) => as.filter((_, j) => j !== i)) : undefined}
+            presets={presetsFor(gameId)}
+            catalog={catalog}
+            platformProviders={platformProviders}
+          />
         ))}
       </div>
+      {mode === "versus" && multi && (
+        <div className="panel flex flex-wrap items-center gap-3 p-4 text-sm">
+          <button
+            type="button"
+            className="btn-ghost text-sm"
+            disabled={versusCount >= maxP}
+            onClick={() => setAgents((as) => [...as.slice(0, versusCount), defaultAgent(catalog, platformProviders, versusCount, "", gameId)])}
+          >
+            + Add agent ({versusCount}/{maxP})
+          </button>
+          <span className="text-muted">
+            {botFill > 0 ? `${botFill} house bot${botFill > 1 ? "s" : ""} will fill the remaining seat${botFill > 1 ? "s" : ""}.` : "No house bots needed."} Roles are dealt randomly.
+          </span>
+        </div>
+      )}
 
       {mode === "queue" && (
         <div className="panel flex flex-wrap items-center gap-4 p-4 text-sm">
@@ -196,18 +250,34 @@ export function PlayForm({ games, initialGame, initialMode, catalog, platformPro
   );
 }
 
-function AgentEditor(props: { index: number; versus: boolean; value: AgentConfig; onChange: (p: Partial<AgentConfig>) => void; catalog: Catalog; platformProviders: ProviderId[] }) {
-  const { index, versus, value: a, onChange, catalog, platformProviders } = props;
+function AgentEditor(props: {
+  index: number;
+  versus: boolean;
+  value: AgentConfig;
+  onChange: (p: Partial<AgentConfig>) => void;
+  onRemove?: () => void;
+  presets: Preset[];
+  catalog: Catalog;
+  platformProviders: ProviderId[];
+}) {
+  const { index, versus, value: a, onChange, onRemove, presets, catalog, platformProviders } = props;
   const models = catalog.find((c) => c.provider === a.provider)?.models ?? [];
   const hasPlatformKey = platformProviders.includes(a.provider);
   const id = (s: string) => `${s}-${index}`;
-  const color = index === 0 ? "#3692e7" : "#e8743b";
+  const color = SEAT_COLORS[index % SEAT_COLORS.length];
   return (
     <div className="panel space-y-4 p-5" style={versus ? { borderTop: `3px solid ${color}` } : undefined}>
-      {versus && <div className="text-xs font-bold uppercase tracking-wide" style={{ color }}>Agent {index === 0 ? "A" : "B"}</div>}
+      {versus && (
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wide" style={{ color }}>Agent {LETTERS[index]}</span>
+          {onRemove && (
+            <button type="button" onClick={onRemove} className="text-xs text-muted hover:text-danger">Remove</button>
+          )}
+        </div>
+      )}
       <div>
         <label className="label" htmlFor={id("name")}>Agent name *</label>
-        <input id={id("name")} className="input" required minLength={2} maxLength={40} value={a.agentName} onChange={(e) => onChange({ agentName: e.target.value })} placeholder={index === 0 ? "The Honest Broker" : "Silver Tongue"} />
+        <input id={id("name")} className="input" required minLength={2} maxLength={40} value={a.agentName} onChange={(e) => onChange({ agentName: e.target.value })} placeholder={["The Honest Broker", "Silver Tongue", "Quiet Auditor", "Red Herring", "Prime Suspect", "Night Shift", "Last Commit"][index % 7]} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -263,7 +333,7 @@ function AgentEditor(props: { index: number; versus: boolean; value: AgentConfig
         <div className="flex items-end justify-between">
           <label className="label" htmlFor={id("prompt")}>System prompt / strategy</label>
           <div className="mb-1 flex flex-wrap justify-end gap-1">
-            {PRESETS.map((p) => (
+            {presets.map((p) => (
               <button type="button" key={p.label} onClick={() => onChange({ systemPrompt: p.prompt })} className="chip border border-line bg-panel-2 text-fg hover:bg-line">
                 {p.label}
               </button>

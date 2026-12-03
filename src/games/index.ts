@@ -5,9 +5,11 @@
 import { registerGame } from "@core/engine/registry";
 import type { GamePlugin } from "@core/engine/types";
 import { splitOrSteal } from "./split-or-steal";
+import { secretRogue } from "./secret-rogue";
 
 export const GAME_PLUGINS: GamePlugin[] = [
   splitOrSteal,
+  secretRogue,
 ];
 
 for (const p of GAME_PLUGINS) registerGame(p);

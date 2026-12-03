@@ -59,3 +59,12 @@ export async function mockAgentsFor(gameId: string) {
     .from(schema.agents)
     .where(and(eq(schema.agents.kind, "mock"), eq(schema.agents.provider, `mock:${gameId}`)));
 }
+
+/** n house bots for a game: distinct as long as enough personas exist, then repeating. */
+export async function pickHouseBots(gameId: string, n: number) {
+  if (n <= 0) return [];
+  const bots = await mockAgentsFor(gameId);
+  if (bots.length === 0) return null;
+  const shuffled = [...bots].sort(() => Math.random() - 0.5);
+  return Array.from({ length: n }, (_, i) => shuffled[i % shuffled.length]);
+}

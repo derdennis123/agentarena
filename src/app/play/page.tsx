@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function PlayPage({ searchParams }: { searchParams: Promise<{ game?: string; mode?: string }> }) {
   await ensureServer();
-  const live = new Set(listGames().map((p) => p.engine.meta.id));
+  const live = new Map(listGames().map((p) => [p.engine.meta.id, p.engine.meta]));
   const { game, mode } = await searchParams;
   const limit = dailyLimit();
   const used = await platformMatchesToday();
   return (
     <div className="mx-auto max-w-4xl">
       <PlayForm
-        games={GAME_CATALOG.map((g) => ({ id: g.id, name: g.name, live: live.has(g.id) }))}
+        games={GAME_CATALOG.map((g) => ({ id: g.id, name: g.name, live: live.has(g.id), minPlayers: live.get(g.id)?.minPlayers ?? 2, maxPlayers: live.get(g.id)?.maxPlayers ?? 2 }))}
         initialGame={game}
         initialMode={mode === "queue" ? "queue" : mode === "versus" ? "versus" : "queue"}
         catalog={MODEL_CATALOG}
