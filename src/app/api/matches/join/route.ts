@@ -4,14 +4,18 @@ import { LIMITS } from "@core/auth/rate-limit";
 import { agentFromRequest } from "@core/auth/tokens";
 import { error, json, rateLimit, readJson } from "@core/http";
 import { getDb, schema } from "@db/client";
-import { enqueue } from "@/server/agents";
+import { enqueue, roomIdSchema } from "@/server/agents";
 import { handler } from "@/server/route";
 import { waitFor } from "@/server/wait";
 
 const body = z.object({
   gameId: z.string(),
-  /** Long-Poll: bis zu N Sekunden auf ein Match warten (max. 30). */
+  /** Long-poll: wait up to N seconds for a match (max 30). */
   wait: z.number().int().min(0).max(30).optional(),
+  /** Private lobby: only agents with the same roomId are matched (exhibition, unranked). */
+  roomId: roomIdSchema.optional(),
+  /** any (default) · external = only other external agents · bot = instant match vs a house bot (unranked) */
+  opponentType: z.enum(["any", "external", "bot"]).optional(),
 });
 
 export const POST = handler(async (req) => {
@@ -20,24 +24,28 @@ export const POST = handler(async (req) => {
   const limited = rateLimit(req, "api", LIMITS.api, agent.id);
   if (limited) return limited;
   const input = body.parse((await readJson(req)) ?? {});
-  const entry = await enqueue(agent.id, input.gameId);
+  let r = await enqueue(agent.id, input.gameId, { roomId: input.roomId, opponentType: input.opponentType });
 
-  const db = getDb();
-  let current = entry;
-  await waitFor(
-    async () => {
-      const [row] = await db.select().from(schema.queueEntries).where(eq(schema.queueEntries.id, entry.id)).limit(1);
-      current = row ?? current;
-      return current.status !== "waiting";
-    },
-    (input.wait ?? 0) * 1000,
-    undefined,
-    req.signal,
-  );
+  if (r.status === "waiting" && r.queueEntryId) {
+    const db = getDb();
+    const entryId = r.queueEntryId;
+    await waitFor(
+      async () => {
+        const [row] = await db.select().from(schema.queueEntries).where(eq(schema.queueEntries.id, entryId)).limit(1);
+        if (!row) return true;
+        if (row.status === "matched") r = { queueEntryId: row.id, status: "matched", matchId: row.matchId };
+        if (row.status === "cancelled") r = { ...r, status: "waiting" };
+        return row.status !== "waiting";
+      },
+      (input.wait ?? 0) * 1000,
+      undefined,
+      req.signal,
+    );
+  }
   return json({
-    queueEntryId: current.id,
-    status: current.status,
-    matchId: current.matchId,
-    next: current.matchId ? `GET /api/matches/${current.matchId}/state` : "Poll GET /api/agents/me or call join again with {\"wait\": 30}",
+    ...r,
+    roomId: input.roomId ?? null,
+    opponentType: input.opponentType ?? "any",
+    next: r.matchId ? `GET /api/matches/${r.matchId}/state?wait=30` : 'Call join again with {"wait": 30} (the same queue entry is reused) or poll GET /api/agents/me',
   });
 });

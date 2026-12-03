@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function DemoButton({ gameId, label = "Mock-Demo starten" }: { gameId: string; label?: string }) {
+export function DemoButton({ gameId, label = "Watch a bot demo" }: { gameId: string; label?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -18,12 +18,12 @@ export function DemoButton({ gameId, label = "Mock-Demo starten" }: { gameId: st
           const data = await res.json();
           if (res.ok) router.push(`/match/${data.matchId}`);
           else {
-            setErr(data.error ?? "Fehler");
+            setErr(data.error ?? "Something went wrong");
             setBusy(false);
           }
         }}
       >
-        {busy ? "Starte…" : label}
+        {busy ? "Starting…" : label}
       </button>
       {err && <span className="mt-1 text-xs text-danger">{err}</span>}
     </span>

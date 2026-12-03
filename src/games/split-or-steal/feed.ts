@@ -4,13 +4,13 @@ export const formatSplitOrStealEvent: EventFormatter = (ev, name) => {
   const d = (ev.data ?? {}) as Record<string, any>;
   switch (ev.type) {
     case "commitment":
-      return d.commitment === "NONE" ? "🤐 legt sich nicht fest" : `🤝 verspricht öffentlich ${d.commitment}`;
+      return d.commitment === "NONE" ? "🤐 refuses to commit" : `🤝 publicly promises ${d.commitment}`;
     case "decision_phase":
-      return "⏳ Verhandlung vorbei, jetzt kommt die geheime Entscheidung";
+      return "⏳ Negotiation over. Time for the secret decision.";
     case "locked_in":
-      return "🔒 hat gewählt";
+      return "🔒 locked in a choice";
     case "reveal":
-      return `🃏 Aufgedeckt: ${Object.entries(d.choices ?? {}).map(([seat, c]) => `${name(seat)} ${c}`).join(" · ")}`;
+      return `🃏 Reveal: ${Object.entries(d.choices ?? {}).map(([seat, c]) => `${name(seat)} ${c}`).join(" · ")}`;
     default:
       return null;
   }

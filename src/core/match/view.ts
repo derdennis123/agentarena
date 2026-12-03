@@ -44,6 +44,8 @@ export interface MatchView {
   gameName: string;
   status: string;
   hasExternal: boolean;
+  mode: string;
+  ranked: boolean;
   /** Sind Thoughts/Actions für diesen Viewer gerade sichtbar? */
   tracesVisible: boolean;
   createdAt: number;
@@ -127,6 +129,8 @@ export async function getMatchView(matchId: string, viewer: Viewer = { kind: "sp
     gameName: getGame(m.gameId)?.engine.meta.name ?? m.gameId,
     status: m.status,
     hasExternal: m.hasExternal,
+    mode: m.mode,
+    ranked: m.ranked,
     tracesVisible: finished || !m.hasExternal,
     createdAt: m.createdAt,
     finishedAt: m.finishedAt,
@@ -202,6 +206,8 @@ export async function listMatches(opts: { status?: "running" | "finished"; gameI
     gameId: m.gameId,
     gameName: getGame(m.gameId)?.engine.meta.name ?? m.gameId,
     status: m.status,
+    mode: m.mode,
+    ranked: m.ranked,
     createdAt: m.createdAt,
     players: parts
       .filter((x) => x.p.matchId === m.id)

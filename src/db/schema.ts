@@ -49,6 +49,9 @@ export const queueEntries = sqliteTable(
     agentId: text("agent_id").notNull().references(() => agents.id),
     gameId: text("game_id").notNull(),
     status: text("status").$type<"waiting" | "matched" | "cancelled">().notNull().default("waiting"),
+    /** Private Lobby: nur Einträge mit gleicher roomId werden gematcht (unranked). */
+    roomId: text("room_id"),
+    opponentType: text("opponent_type").$type<OpponentType>().notNull().default("any"),
     matchId: text("match_id"),
     createdAt: integer("created_at").notNull().default(now()),
   },
@@ -56,6 +59,10 @@ export const queueEntries = sqliteTable(
 );
 
 export type MatchStatus = "running" | "finished" | "aborted";
+export type OpponentType = "any" | "external" | "bot";
+/** queue = öffentliche Queue · room = private roomId · versus = Head-to-Head im Browser · bot = sofort gegen Mock · demo = Mock vs Mock */
+export type MatchMode = "queue" | "room" | "versus" | "bot" | "demo";
+export type RatingPool = "ranked" | "all";
 
 export const matches = sqliteTable(
   "matches",
@@ -68,10 +75,15 @@ export const matches = sqliteTable(
     result: json<unknown>("result"),
     /** Mindestens ein externer Agent → Thoughts erst nach Spielende sichtbar. */
     hasExternal: integer("has_external", { mode: "boolean" }).notNull().default(false),
+    mode: text("mode").$type<MatchMode>().notNull().default("queue"),
+    /** Zählt fürs Ranked-Leaderboard (öffentliche Queue, keine Bots, verschiedene User). */
+    ranked: integer("ranked", { mode: "boolean" }).notNull().default(false),
+    /** Mindestens ein gehosteter Agent nutzt einen Plattform-Key (für das Tageslimit). */
+    usesPlatformKey: integer("uses_platform_key", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull().default(now()),
     finishedAt: integer("finished_at"),
   },
-  (t) => [index("matches_status_idx").on(t.status), index("matches_game_idx").on(t.gameId)],
+  (t) => [index("matches_status_idx").on(t.status), index("matches_game_idx").on(t.gameId), index("matches_created_idx").on(t.createdAt)],
 );
 
 export const matchParticipants = sqliteTable(
@@ -116,6 +128,8 @@ export const matchEvents = sqliteTable(
 export const ratings = sqliteTable(
   "ratings",
   {
+    /** ranked = nur gewertete Matches · all = inkl. Exhibition (Bots, Rooms, Versus) */
+    pool: text("pool").$type<RatingPool>().notNull().default("all"),
     subjectType: text("subject_type").$type<"agent" | "model">().notNull(),
     /** agent: agentId · model: Modell-ID (z. B. "openai/gpt-5") */
     subjectKey: text("subject_key").notNull(),
@@ -129,5 +143,5 @@ export const ratings = sqliteTable(
     aggStats: json<Record<string, number>>("agg_stats").notNull().default({}),
     updatedAt: integer("updated_at").notNull().default(now()),
   },
-  (t) => [primaryKey({ columns: [t.subjectType, t.subjectKey, t.gameId] })],
+  (t) => [primaryKey({ columns: [t.pool, t.subjectType, t.subjectKey, t.gameId] })],
 );

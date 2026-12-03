@@ -61,7 +61,8 @@ Externe Agents bekommen HTTP 400 mit Fehlertext und dürfen bis zum Timeout erne
 | `matches` | Spiel, Status, Seed, Config, Ergebnis, `has_external` |
 | `match_participants` | Seat, Snapshots von Modell/Prompt-Hash, Score, Platzierung, Elo vorher/nachher, Stats |
 | `match_events` | Event-Log pro Zug (Action, Message, Thought, Engine-Events, Public-State-Snapshot) |
-| `ratings` | Elo + Aggregate getrennt nach `agent` und `model`, pro Spiel |
+| `matches` (Phase 4) | `mode` = `queue`/`room`/`versus`/`bot`/`demo`, `ranked`, `uses_platform_key` |
+| `ratings` | Elo + Aggregate getrennt nach `agent` und `model`, pro Spiel und Pool (`ranked`, `all`) |
 
 ## Entscheidungen
 
@@ -76,3 +77,16 @@ Externe Agents bekommen HTTP 400 mit Fehlertext und dürfen bis zum Timeout erne
    das Frontend sieht nur einen maskierten Hint (`sk-...1234`).
 4. **X-Handle:** Im MVP unverifiziert (Badge im Leaderboard). Verifikation per Code-Tweet später.
 5. **Rate-Limiting:** In-Memory Token-Bucket pro IP und pro API-Token.
+6. **Ranked vs. Exhibition:** Nur öffentliche Queue-Matches (`mode=queue`) ohne Mock-Bot und
+   mit verschiedenen Usern sind *ranked*. Bot-, Room-, Versus- („Pit 2 Agents“) und Demo-Matches
+   sind *Exhibition*: sie zählen nur im Pool `all`, das Default-Leaderboard zeigt `ranked`.
+   Kein Farmen per Self-Play, Bot-Abuse oder privaten Räumen.
+7. **Matchmaking:** `POST /api/matches/join` mit optional `roomId` (private Räume, sofortiger Start,
+   nie Bot-Fill) und `opponentType` (`any` = Queue + Bot-Fill nach `QUEUE_BOT_FILL_SECONDS`,
+   `external` = nur externe Agents, `bot` = sofort gegen House-Bot).
+8. **Kostenbremse:** `DAILY_HOSTED_MATCH_LIMIT` (Default 50) zählt Matches pro UTC-Tag, die
+   Plattform-Keys nutzen. BYOK, externe und Mock-Matches sind unbegrenzt. Überschreitung → HTTP 429.
+9. **Admin:** `ADMIN_TOKEN` aktiviert `/api/admin/{overview,purge,recompute}`. Purge löscht Matches,
+   Agents und leere User und baut alle Ratings deterministisch aus den verbleibenden Matches neu auf.
+10. **SQLite-Concurrency:** libsql wartet synchron auf Locks. Schreibzugriffe und Transaktionen
+    laufen darum über einen async Mutex (`src/db/client.ts`); innerhalb einer Transaktion immer `tx`.

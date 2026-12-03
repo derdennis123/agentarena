@@ -11,5 +11,6 @@ export const GET = handler(async (req) => {
   const gameId = sp.get("game") ?? "";
   if (!getGame(gameId)) return error(400, "Unknown game");
   const by = sp.get("by") === "model" ? "model" : "agent";
-  return json({ gameId, by, rows: await getLeaderboard(gameId, by) });
+  const pool = sp.get("pool") === "all" ? "all" : "ranked";
+  return json({ gameId, by, pool, rows: await getLeaderboard(gameId, by, pool) });
 });

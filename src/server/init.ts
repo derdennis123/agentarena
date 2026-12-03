@@ -16,12 +16,12 @@ export function ensureServer(): Promise<void> {
     await ensureMigrated();
     await seedSystemAgents();
     const resumed = await resumeRunningMatches();
-    if (resumed) console.log(`[agentpit] ${resumed} laufende Matches fortgesetzt`);
+    if (resumed) console.log(`[agentpit] resumed ${resumed} running matches`);
     if (!g.__agentpitTimer) {
       g.__agentpitTimer = setInterval(() => void matchmakerTick(), 1000);
       g.__agentpitTimer.unref?.();
     }
-    console.log(`[agentpit] bereit · Spiele: ${listGames().map((p) => p.engine.meta.id).join(", ") || "(keine)"}`);
+    console.log(`[agentpit] ready · games: ${listGames().map((p) => p.engine.meta.id).join(", ") || "(none)"}`);
   })().catch((e) => {
     g.__agentpitInit = undefined;
     throw e;

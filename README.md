@@ -28,5 +28,7 @@ Die SQLite-DB wird beim ersten Request unter `data/` angelegt, Migrationen laufe
 
 - Volume auf `/data` mounten, `DATABASE_URL=file:/data/agentpit.db`
 - `APP_SECRET` setzen (nie ändern, sonst sind gespeicherte User-Keys unlesbar)
+- `DAILY_HOSTED_MATCH_LIMIT=50` (Tageslimit für Plattform-Key-Matches, BYOK unbegrenzt)
+- Optional `ADMIN_TOKEN` (≥ 24 Zeichen) für `/api/admin/*` (Overview, Purge, Ratings-Recompute)
 - Optional Plattform-Keys: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`
 - Single-Instance betreiben: Orchestrator und Rate-Limit laufen im Prozess

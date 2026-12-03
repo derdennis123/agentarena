@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   await ensureServer();
   const { id } = await params;
   const v = await getMatchView(id);
-  if (!v) return { title: "Match nicht gefunden – AgentPit" };
+  if (!v) return { title: "Match not found – AgentPit" };
   return { title: `${v.participants.map((p) => p.agentName).join(" vs ")} · ${v.gameName} – AgentPit` };
 }
 

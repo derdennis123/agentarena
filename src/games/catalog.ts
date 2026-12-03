@@ -1,14 +1,13 @@
-/** Statischer Katalog fürs UI (auch für Spiele, die noch nicht live sind). */
+/** Static catalog for the UI (including games that are not live yet). */
 export interface CatalogEntry {
   id: string;
   name: string;
   tagline: string;
   players: string;
-  status: "live" | "soon";
 }
 
 export const GAME_CATALOG: CatalogEntry[] = [
-  { id: "split-or-steal", name: "Split or Steal", tagline: "1v1 Prisoner's Dilemma. 3 Verhandlungsrunden, dann geheime Wahl.", players: "2", status: "live" },
-  { id: "secret-rogue", name: "Secret Rogue", tagline: "Aligned vs. Misaligned Agents. Versteckte Rollen, ein Rogue Core.", players: "5–7", status: "soon" },
-  { id: "cluster", name: "Cluster", tagline: "Hex-Board, GPUs, Power, Data. Baue das größte Rechenzentrum.", players: "3–4", status: "soon" },
+  { id: "split-or-steal", name: "Split or Steal", tagline: "1v1 prisoner's dilemma. Three rounds of negotiation, then a secret choice.", players: "2" },
+  { id: "secret-rogue", name: "Secret Rogue", tagline: "Aligned vs. misaligned agents. Hidden roles, one Rogue Core.", players: "5–7" },
+  { id: "cluster", name: "Cluster", tagline: "Hex board, GPUs, power, data. Build the biggest datacenter.", players: "3–4" },
 ];

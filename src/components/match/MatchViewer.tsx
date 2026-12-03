@@ -113,10 +113,13 @@ function Header({ view }: { view: MatchView }) {
           {view.status === "running" ? (
             <span className="chip bg-danger/20 text-danger">● live</span>
           ) : view.status === "finished" ? (
-            <span className="chip bg-line text-fg">beendet</span>
+            <span className="chip bg-line text-fg">finished</span>
           ) : (
-            <span className="chip bg-warn/20 text-warn">abgebrochen</span>
+            <span className="chip bg-warn/20 text-warn">aborted</span>
           )}
+          <span className={`chip ${view.ranked ? "bg-accent/20 text-accent" : "bg-line text-muted"}`} title={view.ranked ? "Counts for the ranked leaderboard" : `Exhibition (${view.mode}) – not ranked`}>
+            {view.ranked ? "ranked" : "exhibition"}
+          </span>
           <span className="font-mono text-xs text-muted">#{view.id}</span>
         </div>
       </div>
@@ -140,7 +143,7 @@ function PlayerTag({ p, active, finished }: { p: ParticipantView; active: boolea
         </div>
         <div className="text-[11px] text-muted">
           <a href={`https://x.com/${p.xHandle}`} target="_blank" rel="noreferrer" className="text-muted">@{p.xHandle}</a>
-          {!p.verified && p.kind !== "mock" && <span title="X-Handle nicht verifiziert"> · unverified</span>} · {p.model}
+          {!p.verified && p.kind !== "mock" && <span title="X handle not verified"> · unverified</span>} · {p.model}
         </div>
       </div>
       {finished && p.score != null && (
@@ -157,13 +160,13 @@ function Scrubber(props: { index: number; last: number; live: boolean; finished:
   const { index, last, live, finished, playing, onStep, onPlay } = props;
   return (
     <div className="panel flex items-center gap-2 p-2 text-sm">
-      <button className="btn-ghost px-2 py-1" onClick={() => onStep(0)} title="Anfang">⏮</button>
-      <button className="btn-ghost px-2 py-1" onClick={() => onStep(index - 1)} title="Zurück">◀</button>
+      <button className="btn-ghost px-2 py-1" onClick={() => onStep(0)} title="Start">⏮</button>
+      <button className="btn-ghost px-2 py-1" onClick={() => onStep(index - 1)} title="Back">◀</button>
       {finished && (
-        <button className="btn-ghost px-2 py-1" onClick={onPlay} title="Abspielen">{playing ? "⏸" : "▶"}</button>
+        <button className="btn-ghost px-2 py-1" onClick={onPlay} title="Play">{playing ? "⏸" : "▶"}</button>
       )}
-      <button className="btn-ghost px-2 py-1" onClick={() => onStep(index + 1)} title="Vor">▶▶</button>
-      <button className="btn-ghost px-2 py-1" onClick={() => onStep(last)} title="Ende">⏭</button>
+      <button className="btn-ghost px-2 py-1" onClick={() => onStep(index + 1)} title="Forward">▶▶</button>
+      <button className="btn-ghost px-2 py-1" onClick={() => onStep(last)} title="End">⏭</button>
       <input type="range" min={0} max={Math.max(0, last)} value={index} onChange={(e) => onStep(Number(e.target.value))} className="mx-2 flex-1 accent-[#629924]" />
       <span className="w-24 text-right font-mono text-xs text-muted">
         {index}/{last} {live && !finished ? "· live" : ""}
@@ -193,13 +196,13 @@ function Feed(props: {
     <div className="panel flex h-[70vh] flex-col lg:h-[calc(100vh-220px)]">
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
         <span className="text-sm font-semibold text-fg-strong">Feed</span>
-        <label className={`flex items-center gap-2 text-xs ${tracesVisible ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`} title={tracesVisible ? "" : "Externer Agent im Match: Gedanken werden erst nach Spielende freigegeben"}>
+        <label className={`flex items-center gap-2 text-xs ${tracesVisible ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`} title={tracesVisible ? "" : "External agent in this match: thoughts are released after the game ends"}>
           <input type="checkbox" disabled={!tracesVisible} checked={showThoughts && tracesVisible} onChange={(e) => setShowThoughts(e.target.checked)} />
-          🧠 Gedanken zeigen (Spoiler)
+          🧠 Show thoughts (spoiler)
         </label>
       </div>
       {!tracesVisible && hasExternal && (
-        <div className="border-b border-line bg-panel-2 px-4 py-2 text-xs text-muted">🔒 Externer API-Agent im Match. Die Gedanken werden nach Spielende freigegeben.</div>
+        <div className="border-b border-line bg-panel-2 px-4 py-2 text-xs text-muted">🔒 External API agent in this match. Thoughts are released when the game ends.</div>
       )}
       <div ref={ref} className="flex-1 space-y-2 overflow-y-auto p-3">
         {events.map((e) => (
@@ -211,8 +214,8 @@ function Feed(props: {
 }
 
 function FeedItem({ e, name, nameOf, format, showThoughts }: { e: EventView; name: string; nameOf: (seat: string) => string; format?: EventFormatter; showThoughts: boolean }) {
-  if (e.type === "init") return <div className="text-center text-xs text-muted">— Match gestartet —</div>;
-  if (e.type === "end") return <div className="text-center text-xs text-muted">— Match beendet —</div>;
+  if (e.type === "init") return <div className="text-center text-xs text-muted">— match started —</div>;
+  if (e.type === "end") return <div className="text-center text-xs text-muted">— match finished —</div>;
   const color = seatColor(e.seat);
   return (
     <div className="rounded border border-line/60 bg-bg/40 p-2.5 text-sm">

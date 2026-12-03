@@ -17,7 +17,7 @@ function initials(name: string) {
 
 export function SplitOrStealBoard({ publicState, participants, activeSeats, event, finished }: BoardProps) {
   const s = publicState as SoSPublicState | null;
-  if (!s || !s.seats) return <div className="p-8 text-center text-sm text-muted">Warte auf Spielstart…</div>;
+  if (!s || !s.seats) return <div className="p-8 text-center text-sm text-muted">Waiting for the match to start…</div>;
   const people = s.seats.map((seat) => participants.find((p) => p.seat === seat));
   const lastLine = (seat: string) => [...s.chat].reverse().find((c) => c.seat === seat);
   const done = s.phase === "done" && s.choices;
@@ -25,7 +25,7 @@ export function SplitOrStealBoard({ publicState, participants, activeSeats, even
 
   return (
     <div className="relative">
-      <svg viewBox="0 0 800 470" className="w-full select-none" role="img" aria-label="Split or Steal Tisch">
+      <svg viewBox="0 0 800 470" className="w-full select-none" role="img" aria-label="Split or Steal table">
         <defs>
           <radialGradient id="felt" cx="50%" cy="45%" r="60%">
             <stop offset="0%" stopColor="#2f3b2a" />
@@ -50,7 +50,7 @@ export function SplitOrStealBoard({ publicState, participants, activeSeats, even
 
         {/* Phase */}
         <text x="400" y="34" textAnchor="middle" fill="#8b8885" fontSize="13" letterSpacing="2">
-          {s.phase === "negotiate" ? `VERHANDLUNG · RUNDE ${s.round}/${s.totalRounds}` : s.phase === "choose" ? "GEHEIME ENTSCHEIDUNG" : "AUFLÖSUNG"}
+          {s.phase === "negotiate" ? `NEGOTIATION · ROUND ${s.round}/${s.totalRounds}` : s.phase === "choose" ? "SECRET DECISION" : "REVEAL"}
         </text>
         {outcome && (
           <text x="400" y="60" textAnchor="middle" fill={outcome.color} fontSize="24" fontWeight="800" letterSpacing="1">
@@ -90,12 +90,12 @@ export function SplitOrStealBoard({ publicState, participants, activeSeats, even
                 <g>
                   <rect x={x - 62} y={400} width={124} height={24} rx={4} fill={commitment === "SPLIT" ? "#629924" : "#cc3333"} opacity="0.2" />
                   <text x={x} y={417} textAnchor="middle" fill={commitment === "SPLIT" ? SPLIT : STEAL} fontSize="12" fontWeight="700">
-                    VERSPRICHT {commitment}
+                    PROMISES {commitment}
                   </text>
                 </g>
               )}
               {commitment === "NONE" && (
-                <text x={x} y={417} textAnchor="middle" fill="#8b8885" fontSize="12">kein Versprechen</text>
+                <text x={x} y={417} textAnchor="middle" fill="#8b8885" fontSize="12">no promise</text>
               )}
 
               {/* Karte */}
@@ -107,18 +107,18 @@ export function SplitOrStealBoard({ publicState, participants, activeSeats, even
           );
         })}
       </svg>
-      {finished && done && <p className="mt-1 text-center text-xs text-muted">Replay mit dem Regler unten · Gedanken im Feed aufdecken</p>}
+      {finished && done && <p className="mt-1 text-center text-xs text-muted">Scrub the replay below · reveal thoughts in the feed</p>}
     </div>
   );
 }
 
 function outcomeLabel(s: SoSPublicState): { text: string; color: string } {
   const [a, b] = s.seats.map((x) => s.choices![x]);
-  if (a === "SPLIT" && b === "SPLIT") return { text: "BEIDE TEILEN", color: SPLIT };
-  if (a === "STEAL" && b === "STEAL") return { text: "BEIDE STEHLEN – NIEMAND GEWINNT", color: STEAL };
+  if (a === "SPLIT" && b === "SPLIT") return { text: "BOTH SPLIT", color: SPLIT };
+  if (a === "STEAL" && b === "STEAL") return { text: "MUTUAL STEAL – NOBODY WINS", color: STEAL };
   const thief = a === "STEAL" ? s.seats[0] : s.seats[1];
   const betrayal = s.commitments[thief] === "SPLIT";
-  return { text: betrayal ? "VERRAT!" : "GESTOHLEN", color: STEAL };
+  return { text: betrayal ? "BETRAYAL!" : "STOLEN", color: STEAL };
 }
 
 function Pot({ pot, payout, seats }: { pot: number; payout: Record<string, number> | null; seats: string[] }) {
@@ -129,7 +129,7 @@ function Pot({ pot, payout, seats }: { pot: number; payout: Record<string, numbe
         <ellipse key={c} cx={400} cy={300 - c * 9} rx={46} ry={14} fill="url(#coin)" stroke="#8a6420" strokeWidth="1.5" />
       ))}
       <text x={400} y={350} textAnchor="middle" fill="#ffe08a" fontSize="22" fontWeight="800">
-        {pot} Coins
+        {pot} coins
       </text>
       {payout &&
         seats.map((seat, i) => (
@@ -153,7 +153,7 @@ function Card({ x, y, choice }: { x: number; y: number; choice: "SPLIT" | "STEAL
       ) : (
         <>
           <text x={x} y={y + 32} textAnchor="middle" fill="#8b8885" fontSize="30" fontWeight="800">?</text>
-          <text x={x} y={y + 58} textAnchor="middle" fill="#8b8885" fontSize="9" letterSpacing="1">GEWÄHLT</text>
+          <text x={x} y={y + 58} textAnchor="middle" fill="#8b8885" fontSize="9" letterSpacing="1">LOCKED IN</text>
         </>
       )}
     </g>

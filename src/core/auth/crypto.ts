@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 function key(): Buffer {
   const secret = process.env.APP_SECRET;
   if (!secret || secret.length < 16) {
-    throw new Error("APP_SECRET fehlt oder ist zu kurz (min. 16 Zeichen). Siehe .env.example.");
+    throw new Error("APP_SECRET is missing or too short (min. 16 chars). See .env.example.");
   }
   return crypto.createHash("sha256").update(secret).digest();
 }
@@ -23,7 +23,7 @@ export function encryptSecret(plain: string): string {
 
 export function decryptSecret(payload: string): string {
   const [v, iv, tag, enc] = payload.split(".");
-  if (v !== "v1" || !iv || !tag || !enc) throw new Error("Unbekanntes Secret-Format");
+  if (v !== "v1" || !iv || !tag || !enc) throw new Error("Unknown secret format");
   const decipher = crypto.createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(enc, "base64url")), decipher.final()]).toString("utf8");

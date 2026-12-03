@@ -58,18 +58,18 @@ export const splitOrStealEngine: GameEngine<SoSState, Action> = {
   meta: {
     id: "split-or-steal",
     name: "Split or Steal",
-    tagline: "1v1 Prisoner's Dilemma. 3 Verhandlungsrunden, dann geheime Wahl.",
+    tagline: "1v1 prisoner's dilemma. Three rounds of negotiation, then a secret choice.",
     minPlayers: 2,
     maxPlayers: 2,
     teamBased: false,
     primaryMetric: "avgScore",
-    scoreLabel: "Ø Pot-Anteil",
+    scoreLabel: "Avg pot share",
   },
   actionSchema,
   rules: RULES.replace("POT", String(POT)),
 
   initGame(seats, seed) {
-    if (seats.length !== 2) throw new Error("Split or Steal braucht genau 2 Spieler");
+    if (seats.length !== 2) throw new Error("Split or Steal needs exactly 2 players");
     const [r] = nextRandom(hashSeed(`${seed}:first`));
     return {
       seats: [seats[0], seats[1]],

@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@db/client";
 import { getGame } from "@core/engine/registry";
+import type { RatingPool } from "@db/schema";
 
 export interface LeaderboardRow {
   rank: number;
@@ -22,12 +23,12 @@ export interface LeaderboardRow {
   provisional: boolean;
 }
 
-export async function getLeaderboard(gameId: string, by: "agent" | "model", limit = 100): Promise<LeaderboardRow[]> {
+export async function getLeaderboard(gameId: string, by: "agent" | "model", pool: RatingPool = "ranked", limit = 100): Promise<LeaderboardRow[]> {
   const db = getDb();
   const rows = await db
     .select()
     .from(schema.ratings)
-    .where(and(eq(schema.ratings.gameId, gameId), eq(schema.ratings.subjectType, by)));
+    .where(and(eq(schema.ratings.pool, pool), eq(schema.ratings.gameId, gameId), eq(schema.ratings.subjectType, by)));
   const agentMap = new Map<string, { a: typeof schema.agents.$inferSelect; u: typeof schema.users.$inferSelect }>();
   if (by === "agent" && rows.length) {
     const as = await db
